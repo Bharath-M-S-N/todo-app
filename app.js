@@ -30,7 +30,7 @@ function addTodo() {
 function updateTodoList(){
     todoListUL.innerHTML="";
     allTodos.forEach((todo, todoIndex)=>{
-        todoItem = createTodoItem(todo, todoIndex);
+        const todoItem = createTodoItem(todo, todoIndex);
         todoListUL.append(todoItem);
     })
 }
@@ -85,7 +85,9 @@ function getTodos(){
 function initVoiceRecognition(){
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if(!SpeechRecognition){
-        alert('Voice recognition is not supported in your browser. Please use Chrome or Edge.');   
+        alert('Voice recognition is not supported in your browser. Please use Chrome or Edge.');  
+        voiceButton.disabled = true;
+        return; 
     }
     recognition = new SpeechRecognition();
     recognition.continuous = false;
@@ -113,7 +115,6 @@ function initVoiceRecognition(){
         else if(event.error === 'not-allowed') {
         alert('Microphone access denied. Please allow microphone access in your browser settings.');
         }
-
     };
 
     recognition.onend = function() {
@@ -127,6 +128,19 @@ function processVoiceCommand(text) {
     if(lowerText.startsWith('add ')){
         const task = text.substring(4).trim();
         addTodoFromVoice(task);
+    }
+    else if(lowerText.startsWith('delete ')) {
+        const taskName = lowerText.substring(7).trim();
+        deleteTodoByName(taskName);
+    }
+    else if(lowerText.includes(' completed') || lowerText.startsWith('complete ')) {
+        let taskName;
+        if(lowerText.includes(' completed')) {
+            taskName = text.replace(/completed/i, '').trim();
+        } else{
+            taskName = text.substring(9).trim();
+        }
+        completeTodoByName(taskName);
     }
     else{
         addTodoFromVoice(text);
@@ -143,13 +157,49 @@ function addTodoFromVoice(taskText) {
         updateTodoList();
         saveTodos();
 
-        todoInput.value = taskText;
-        setTimeout(() => {
-            todoInput.value = '';
-        }, 1500);
+        showVoiceFeedback(`Added: ${taskText}`, 'success');
     }
 }
 
+function deleteTodoByName(taskName) {
+    const lowerTaskName = taskName.toLowerCase();
+    const index = allTodos.findIndex(todo => 
+        todo.text.toLowerCase().includes(lowerTaskName)
+    );
+    if(index !== -1) {
+        const deletedTask = allTodos[index].text;
+        allTodos = allTodos.filter((_, i) => i !== index);
+        saveTodos();
+        updateTodoList();
+        showVoiceFeedback(`Deleted: ${deletedTask}`, 'success');
+    } else{
+        showVoiceFeedback(`Task "${taskName}" not found`, 'error');
+    }
+}
+
+function completeTodoByName(taskName){
+    const lowerTaskName = taskName.toLowerCase();
+    const todo = allTodos.find(todo => 
+        todo.text.toLowerCase().includes(lowerTaskName)
+    );
+    if(todo) {
+        todo.completed = true;
+        saveTodos();
+        updateTodoList();
+        showVoiceFeedback(`Completed: ${todo.text}`, 'success');
+    } else{
+        showVoiceFeedback(`Task "${taskName}" not found`, 'error');
+    }
+}
+
+function showVoiceFeedback(message, type){
+    todoInput.value = message;
+    todoInput.style.color = type === 'success' ? 'var(--accent-color)' : '#ff0033';
+    setTimeout(() => {
+        todoInput.value = '';
+        todoInput.style.color = 'var(--text-color)';
+    }, 2000);
+}
 function stopListening() {
     isListening = false;
     voiceButton.classList.remove('listening');
@@ -167,3 +217,5 @@ voiceButton.addEventListener('click', () => {
         recognition.start();
     }
 });
+
+initVoiceRecognition();
