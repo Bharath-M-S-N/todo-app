@@ -1,10 +1,13 @@
 const todoForm = document.querySelector('form')
 const todoInput = document.getElementById('todo-input')
 const todoListUL = document.getElementById('todo-list')
+const voiceButton = document.getElementById('voice-button');
 
 let allTodos = getTodos();
 updateTodoList();
 
+let recognition = null;
+let isListening = false;
 
 todoForm.addEventListener('submit', function(e){
     e.preventDefault();
@@ -78,3 +81,89 @@ function getTodos(){
     const todos = localStorage.getItem("todos") || "[]";
     return JSON.parse(todos);
 }
+
+function initVoiceRecognition(){
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SpeechRecognition){
+        alert('Voice recognition is not supported in your browser. Please use Chrome or Edge.');   
+    }
+    recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults= false;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = function() {
+        isListening = true;
+        voiceButton.classList.add('listening');
+        voiceButton.textContent = '🔴 Listening...';
+    };
+
+    recognition.onresult = function(event){
+        const transcript = event.results[0][0].transcript;
+        console.log('Heard: ', transcript);
+        processVoiceCommand(transcript);
+    };
+
+    recognition.onerror = function(event) {
+        console.error('Speech recognition error:', event.error);
+        stopListening();
+        if(event.error === 'no-speech') {
+        alert('No speech detected. Please try again.');
+        }
+        else if(event.error === 'not-allowed') {
+        alert('Microphone access denied. Please allow microphone access in your browser settings.');
+        }
+
+    };
+
+    recognition.onend = function() {
+        stopListening();
+    };
+}
+
+function processVoiceCommand(text) {
+    const lowerText = text.toLowerCase().trim();
+
+    if(lowerText.startsWith('add ')){
+        const task = text.substring(4).trim();
+        addTodoFromVoice(task);
+    }
+    else{
+        addTodoFromVoice(text);
+    }
+}
+
+function addTodoFromVoice(taskText) {
+    if(taskText.length > 0){
+        const todoObject = {
+            text: taskText,
+            completed: false
+        };
+        allTodos.push(todoObject);
+        updateTodoList();
+        saveTodos();
+
+        todoInput.value = taskText;
+        setTimeout(() => {
+            todoInput.value = '';
+        }, 1500);
+    }
+}
+
+function stopListening() {
+    isListening = false;
+    voiceButton.classList.remove('listening');
+    voiceButton.textContent = '🎤 VOICE';
+}
+
+voiceButton.addEventListener('click', () => {
+    if(!recognition) {
+        initVoiceRecognition();
+    }
+    if(isListening) {
+        recognition.stop();
+    } 
+    else{
+        recognition.start();
+    }
+});
